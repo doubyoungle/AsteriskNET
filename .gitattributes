@@ -1,0 +1,5 @@
+# Keep scripts and source portable across Windows and Linux runners.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+gradlew text eol=lf

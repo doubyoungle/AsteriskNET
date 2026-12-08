@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026, AsteriskNET contributors. SPDX-License-Identifier: GPL-3.0 -->
+<resources>
+    <string name="app_name">AsteriskNET</string>
+
+    <string name="network_title">Network status</string>
+    <string name="network_refresh">Refresh</string>
+    <string name="network_copied">Copied</string>
+    <string name="network_copy_value">Copy value</string>
+    <string name="network_retry">Retry</string>
+    <string name="network_ipv4">IPv4</string>
+    <string name="network_ipv6">IPv6</string>
+    <string name="network_public">Public addresses</string>
+    <string name="network_probe_general">General exit</string>
+    <string name="network_probe_cloudflare">Cloudflare exit</string>
+    <string name="network_probe_unallocated_ipv4">No IPv4 address allocated</string>
+    <string name="network_probe_unallocated_ipv6">No IPv6 address allocated</string>
+    <string name="network_error_timeout">The request timed out</string>
+    <string name="network_error_request">The request failed</string>
+    <string name="network_error_response">The service returned an invalid address</string>
+    <string name="network_error_unavailable">Address not allocated</string>
+    <string name="network_request_duration">Request duration %1$d ms</string>
+
+    <string name="network_local">Local network</string>
+    <string name="network_local_ipv4">Local IPv4</string>
+    <string name="network_local_ipv6">Local IPv6</string>
+    <string name="network_gateway">Default gateway</string>
+    <string name="network_dns">DNS server</string>
+    <string name="network_interface">Interface</string>
+
+    <string name="network_history">Address history</string>
+    <string name="network_history_hint">Exit addresses are recorded here when they change.</string>
+    <string name="network_history_empty">No records yet. Refresh the public addresses and every change of your exit IP will appear here.</string>
+    <string name="network_history_clear">Clear</string>
+    <string name="network_history_clear_title">Clear address history?</string>
+    <string name="network_history_clear_body">Every recorded exit address is removed. The values currently on screen stay unchanged.</string>
+    <string name="network_history_cleared">Address history cleared</string>
+    <string name="network_history_source_general">General</string>
+    <string name="network_history_source_cloudflare">Cloudflare</string>
+
+    <string name="network_privacy">Probe privacy</string>
+    <string name="network_privacy_body">The app contacts %1$s directly, without any proxy. Probe results stay in memory; the address history is stored only in this app\'s private storage and can be cleared at any time.</string>
+
+    <string name="network_colo_ams">Amsterdam</string>
+    <string name="network_colo_cdg">Paris</string>
+    <string name="network_colo_dfw">Dallas</string>
+    <string name="network_colo_ewr">Newark</string>
+    <string name="network_colo_fra">Frankfurt</string>
+    <string name="network_colo_hkg">Hong Kong</string>
+    <string name="network_colo_iad">Ashburn</string>
+    <string name="network_colo_icn">Seoul</string>
+    <string name="network_colo_khh">Kaohsiung</string>
+    <string name="network_colo_kix">Osaka</string>
+    <string name="network_colo_lax">Los Angeles</string>
+    <string name="network_colo_lhr">London</string>
+    <string name="network_colo_mel">Melbourne</string>
+    <string name="network_colo_named">%1$s (%2$s)</string>
+    <string name="network_colo_nrt">Tokyo</string>
+    <string name="network_colo_ord">Chicago</string>
+    <string name="network_colo_sea">Seattle</string>
+    <string name="network_colo_sfo">San Francisco</string>
+    <string name="network_colo_sin">Singapore</string>
+    <string name="network_colo_sjc">San Jose</string>
+    <string name="network_colo_syd">Sydney</string>
+    <string name="network_colo_tpe">Taipei</string>
+    <string name="network_colo_unknown">%1$s data center</string>
+
+    <string name="common_cancel">Cancel</string>
+</resources>

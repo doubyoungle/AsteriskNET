@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026, AsteriskNET contributors. SPDX-License-Identifier: GPL-3.0 -->
+<resources>
+    <color name="splash_background">#FFFBFE</color>
+    <color name="ic_launcher_background">#6750A4</color>
+</resources>
