@@ -38,6 +38,10 @@ internal class NetworkStatusController(context: Context) {
     private var probeJob: Job? = null
     private var started = false
 
+    // Bumped when the user clears history so an in-flight probe cannot add an
+    // entry the user just deleted.
+    private var historyGeneration = 0L
+
     val state: StateFlow<NetworkStatusState> = mutableState.asStateFlow()
 
     fun start() {
@@ -75,6 +79,7 @@ internal class NetworkStatusController(context: Context) {
     }
 
     fun clearHistory() {
+        historyGeneration += 1L
         scope.launch {
             historyStore.clear()
             mutableState.update { it.copy(history = emptyList()) }
@@ -92,6 +97,7 @@ internal class NetworkStatusController(context: Context) {
         mutableState.update { current ->
             current.copy(publicProbe = current.publicProbe.copy(refreshingFamilies = families))
         }
+        val historyGenerationAtProbe = historyGeneration
         probeJob = scope.launch {
             val before = mutableState.value.publicProbe
             val next = try {
@@ -111,22 +117,28 @@ internal class NetworkStatusController(context: Context) {
                     lastProbeCompletedAtMillis = System.currentTimeMillis(),
                 )
             }
-            recordHistory(family, next)
+            recordHistory(family, next, historyGenerationAtProbe)
         }
     }
 
-    private suspend fun recordHistory(family: AddressFamily?, probe: PublicNetworkProbeState) {
+    private suspend fun recordHistory(
+        family: AddressFamily?,
+        probe: PublicNetworkProbeState,
+        generation: Long,
+    ) {
+        if (generation != historyGeneration) return
         val families = family?.let(::listOf) ?: AddressFamily.entries
         val now = System.currentTimeMillis()
         var entries = mutableState.value.history
         var changed = false
         families.forEach { current ->
+            if (generation != historyGeneration) return
             val entry = historyEntry(current, probe, now) ?: return@forEach
             if (entries.firstOrNull { it.family == entry.family }?.address == entry.address) return@forEach
             entries = historyStore.record(entry)
             changed = true
         }
-        if (changed) {
+        if (changed && generation == historyGeneration) {
             mutableState.update { it.copy(history = entries) }
         }
     }

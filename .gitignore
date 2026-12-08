@@ -7,6 +7,9 @@ captures/
 .externalNativeBuild/
 .cxx/
 
+# Local build artifacts pulled from CI
+.artifacts/
+
 # IDE
 .idea/
 *.iml
