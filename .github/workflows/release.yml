@@ -1,0 +1,185 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and publish (for example v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish signed APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Validate release tag and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag must look like vX.Y.Z, got $RELEASE_TAG"
+            exit 1
+          fi
+          version_name="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          version_code="$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [[ "$RELEASE_TAG" != "v$version_name" ]]; then
+            echo "::error::Tag $RELEASE_TAG does not match app versionName $version_name"
+            exit 1
+          fi
+          if [[ ! "$version_code" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Unable to read a valid versionCode from app/build.gradle.kts"
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release $RELEASE_TAG already exists"
+            exit 1
+          fi
+          echo "Preparing AsteriskNET $version_name (versionCode $version_code)"
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "26"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          packages: ""
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Test, lint and build release APK
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
+      - name: Sign and verify release APK
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_SIGNER_SHA256: ${{ vars.RELEASE_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_KEYSTORE_BASE64:?Missing repository secret RELEASE_KEYSTORE_BASE64}"
+          : "${RELEASE_KEYSTORE_PASSWORD:?Missing repository secret RELEASE_KEYSTORE_PASSWORD}"
+          : "${RELEASE_KEY_ALIAS:?Missing repository secret RELEASE_KEY_ALIAS}"
+          export RELEASE_KEY_PASSWORD="${RELEASE_KEY_PASSWORD:-$RELEASE_KEYSTORE_PASSWORD}"
+
+          version="${RELEASE_TAG#v}"
+          version_code="$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)"
+          build_tools_version="$(sed -n 's/^[[:space:]]*buildToolsVersion = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          tools="$ANDROID_HOME/build-tools/$build_tools_version"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            echo "::error::apksigner not found under $tools"
+            exit 1
+          fi
+
+          apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          if [[ -z "$apk" ]]; then
+            echo "::error::Release APK was not produced"
+            exit 1
+          fi
+          badging="$("$tools/aapt2" dump badging "$apk")"
+          package="$(sed -n "s/^package: name='\([^']*\)' versionCode='\([^']*\)' versionName='\([^']*\)'.*/\1 \2 \3/p" <<< "$badging")"
+          if [[ "$package" != "org.asterisk.zcc.anet $version_code $version" ]]; then
+            echo "::error::Unexpected package or version in $apk: $package"
+            exit 1
+          fi
+
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$work/release.keystore"
+          mkdir -p release-artifacts
+          output="release-artifacts/AsteriskNET_${version}-${version_code}.apk"
+
+          "$tools/zipalign" -P 16 -f 4 "$apk" "$work/aligned.apk"
+          "$tools/apksigner" sign \
+            --ks "$work/release.keystore" --ks-key-alias "$RELEASE_KEY_ALIAS" \
+            --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
+            --out "$output" "$work/aligned.apk"
+          certs="$("$tools/apksigner" verify --print-certs "$output" |
+            sed -nE 's/^(V[0-9]+([.][0-9]+)? )?Signer( #[0-9]+)?:? certificate SHA-256 digest: ([0-9a-fA-F]{64})$/\4/p' |
+            tr '[:upper:]' '[:lower:]' | sort -u)"
+          if [[ -z "$certs" ]]; then
+            echo "::error::Unable to read signing certificate from $output"
+            exit 1
+          fi
+          if [[ -n "${RELEASE_SIGNER_SHA256:-}" ]]; then
+            signer="${RELEASE_SIGNER_SHA256//:/}"
+            signer="$(tr '[:upper:]' '[:lower:]' <<< "$signer")"
+            if [[ ! "$signer" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "::error::Invalid RELEASE_SIGNER_SHA256 repository variable"
+              exit 1
+            fi
+            if [[ "$certs" != "$signer" ]]; then
+              echo "::error::Signing certificate mismatch for ${output##*/}"
+              exit 1
+            fi
+          fi
+          echo "APK signing certificate SHA-256: $certs"
+          rm -f release-artifacts/*.idsig
+          (cd release-artifacts && sha256sum "${output##*/}" > "${output##*/}.sha256")
+
+      - name: Publish GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ## AsteriskNET ${version}
+
+          - Public IPv4 / IPv6 exit address probes (GeoJS and Cloudflare)
+          - Local network details with copy-on-tap
+          - Address history (40 entries, collapsed by default with expand / collapse toggle and clear action)
+          - Probe privacy notes and bilingual English / Simplified Chinese UI
+
+          ### 中文说明
+
+          - 公网 IPv4 / IPv6 出口地址探测（GeoJS 与 Cloudflare）
+          - 本地网络信息，支持点击复制
+          - 地址历史（最多 40 条，默认折叠，可展开 / 折叠与清除）
+          - 探测隐私说明与中英文双语界面
+
+          \`AsteriskNET_${version}-$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1).apk\` is the signed universal release APK. Verify downloads with the attached \`.sha256\` file.
+          EOF
+          gh release create "$RELEASE_TAG" release-artifacts/* \
+            --title "AsteriskNET ${version}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --latest
