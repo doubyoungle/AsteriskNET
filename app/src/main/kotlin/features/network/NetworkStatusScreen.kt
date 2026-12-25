@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +80,7 @@ internal fun NetworkStatusScreen() {
     val copiedMessage = stringResource(R.string.network_copied)
     val clearedMessage = stringResource(R.string.network_history_cleared)
     var showClearDialog by remember { mutableStateOf(false) }
+    var historyExpanded by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(controller) {
         controller.start()
@@ -126,6 +130,8 @@ internal fun NetworkStatusScreen() {
                 HistoryCard(
                     entries = state.history,
                     loaded = state.historyLoaded,
+                    expanded = historyExpanded,
+                    onToggleExpanded = { historyExpanded = !historyExpanded },
                     onCopy = ::copy,
                     onClear = { showClearDialog = true },
                 )
@@ -452,6 +458,8 @@ private fun CopyableRows(
 private fun HistoryCard(
     entries: List<ProbeHistoryEntry>,
     loaded: Boolean,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
     onCopy: (String, String) -> Unit,
     onClear: () -> Unit,
 ) {
@@ -462,31 +470,41 @@ private fun HistoryCard(
             TextButton(onClick = onClear, enabled = entries.isNotEmpty()) {
                 Text(stringResource(R.string.network_history_clear))
             }
+            IconButton(onClick = onToggleExpanded) {
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = stringResource(
+                        if (expanded) R.string.network_history_collapse else R.string.network_history_expand,
+                    ),
+                )
+            }
         },
     ) {
-        when {
-            !loaded -> Unit
+        if (expanded) {
+            when {
+                !loaded -> Unit
 
-            entries.isEmpty() -> Text(
-                text = stringResource(R.string.network_history_empty),
-                modifier = Modifier.padding(vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            else -> {
-                Text(
-                    text = stringResource(R.string.network_history_hint),
-                    style = MaterialTheme.typography.bodySmall,
+                entries.isEmpty() -> Text(
+                    text = stringResource(R.string.network_history_empty),
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                entries.forEachIndexed { index, entry ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
+
+                else -> {
+                    Text(
+                        text = stringResource(R.string.network_history_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    entries.forEachIndexed { index, entry ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                        }
+                        HistoryRow(entry = entry, onCopy = onCopy)
                     }
-                    HistoryRow(entry = entry, onCopy = onCopy)
                 }
             }
         }

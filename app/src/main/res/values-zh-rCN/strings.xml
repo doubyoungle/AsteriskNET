@@ -37,6 +37,8 @@
     <string name="network_history_cleared">地址历史已清除</string>
     <string name="network_history_source_general">通用</string>
     <string name="network_history_source_cloudflare">Cloudflare</string>
+    <string name="network_history_expand">展开地址历史</string>
+    <string name="network_history_collapse">折叠地址历史</string>
 
     <string name="network_privacy">探测隐私说明</string>
     <string name="network_privacy_body">应用不经过任何代理，直接向 %1$s 查询出口 IP。探测结果仅保留在内存中；地址历史只保存在应用私有目录，可随时清除。</string>

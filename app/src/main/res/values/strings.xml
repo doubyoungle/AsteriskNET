@@ -37,6 +37,8 @@
     <string name="network_history_cleared">Address history cleared</string>
     <string name="network_history_source_general">General</string>
     <string name="network_history_source_cloudflare">Cloudflare</string>
+    <string name="network_history_expand">Expand address history</string>
+    <string name="network_history_collapse">Collapse address history</string>
 
     <string name="network_privacy">Probe privacy</string>
     <string name="network_privacy_body">The app contacts %1$s directly, without any proxy. Probe results stay in memory; the address history is stored only in this app\'s private storage and can be cleared at any time.</string>
