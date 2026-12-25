@@ -125,7 +125,7 @@ jobs:
           umask 077
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$work/release.keystore"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$work/release.keystore"
           mkdir -p release-artifacts
           output="release-artifacts/AsteriskNET_${version}-${version_code}.apk"
 
